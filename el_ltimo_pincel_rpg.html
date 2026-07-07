@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>El Último Pincel: La Cruzada del Atlas Anatómico</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Lora:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --beige-pergamino: #f4e4bc;
+            --arena: #dcb98a;
+            --marfil: #fffff0;
+            --cafe-claro: #a67c52;
+            --cafe-madera: #5c4033;
+            --cafe-oscuro: #3e2723;
+            --grafito: #4b4b4b;
+            --blanco-hueso: #f9f6ee;
+            --ui-gold: #c6a664;
+            --ui-red: #8b0000;
+            --health-green: #2e8b57;
+        }
+
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background-color: var(--cafe-oscuro);
+            font-family: 'Lora', serif; color: var(--cafe-oscuro);
+            user-select: none; touch-action: none;
+        }
+
+        h1, h2, h3, .title-font { font-family: 'Cinzel', serif; }
+
+        /* Texturas y Fondos Base */
+        .bg-wood {
+            background-color: var(--cafe-madera);
+            background-image: linear-gradient(90deg, rgba(0,0,0,0.1) 0%, rgba(0,0,0,0.1) 1%, transparent 1%, transparent 100%),
+                              repeating-linear-gradient(0deg, rgba(62, 39, 35, 0.4) 0px, rgba(62, 39, 35, 0.4) 2px, transparent 2px, transparent 10px);
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        .bg-parchment {
+            background-color: var(--beige-pergamino);
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.1'/%3E%3C/svg%3E");
+            box-shadow: inset 0 0 20px rgba(166, 124, 82, 0.5), 2px 4px 10px rgba(0,0,0,0.3);
+            border: 2px solid var(--cafe-claro); border-radius: 4px;
+        }
+
+        /* Botones RPG */
+        .medieval-btn {
+            background: linear-gradient(to bottom, var(--beige-pergamino), var(--arena));
+            border: 2px solid var(--cafe-madera); color: var(--cafe-oscuro);
+            font-family: 'Cinzel', serif; font-weight: bold;
+            padding: 10px 24px; border-radius: 4px; cursor: pointer;
+            transition: all 0.2s ease; box-shadow: 0 4px 6px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.5);
+            text-transform: uppercase; letter-spacing: 1px; position: relative; overflow: hidden;
+        }
+        .medieval-btn:hover:not(:disabled) {
+            background: linear-gradient(to bottom, var(--marfil), var(--beige-pergamino));
+            transform: translateY(-2px); box-shadow: 0 6px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.8);
+        }
+        .medieval-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 2px rgba(0,0,0,0.4); }
+        .medieval-btn:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); }
+        
+        .trivia-option {
+            width: 100%; text-align: left; padding: 12px 20px;
+            background: rgba(255, 255, 240, 0.7); border: 2px solid var(--cafe-claro);
+            border-radius: 6px; font-family: 'Lora', serif; font-size: 1.1rem;
+            color: var(--cafe-oscuro); cursor: pointer; transition: all 0.2s;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .trivia-option:hover { background: var(--marfil); border-color: var(--cafe-madera); transform: translateX(5px); }
+        .trivia-option.correct { background: #d4edda; border-color: #28a745; color: #155724; }
+        .trivia-option.incorrect { background: #f8d7da; border-color: #dc3545; color: #721c24; }
+
+        /* Contenedores y HUD */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.5s ease-in-out; z-index: 10;
+        }
+        .screen.active { opacity: 1; pointer-events: auto; }
+
+        #hud {
+            position: absolute; top: 0; left: 0; width: 100%; padding: 10px 20px;
+            display: flex; justify-content: space-between; pointer-events: none;
+            z-index: 50; opacity: 0; transition: opacity 0.5s;
+        }
+        #hud.visible { opacity: 1; pointer-events: auto; }
+        .hud-element {
+            display: flex; align-items: center; gap: 8px; font-family: 'Cinzel', serif; font-weight: bold;
+            font-size: 1.2rem; text-shadow: 1px 1px 2px rgba(255,255,255,0.5); background: var(--bg-parchment);
+        }
+        .heart { color: var(--ui-red); font-size: 1.5rem; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.5)); transition: all 0.3s;}
+        .heart.lost { opacity: 0.3; filter: grayscale(1); transform: scale(0.8); }
+
+        /* Animaciones */
+        .screen-shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        .enemy-hit { animation: hitFlash 0.3s ease-out; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+        @keyframes hitFlash {
+            0% { filter: brightness(1) sepia(0) hue-rotate(0deg) saturate(1); }
+            50% { filter: brightness(2) sepia(1) hue-rotate(-50deg) saturate(5); transform: scale(0.95); }
+            100% { filter: brightness(1) sepia(0) hue-rotate(0deg) saturate(1); transform: scale(1); }
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        #particle-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
+
+        /* Mapa de 15 niveles */
+        .map-container {
+            width: 100%; height: 100%; position: relative;
+            background: #e8d5b5 url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.05'/%3E%3C/svg%3E");
+            border: 2px solid var(--cafe-claro); border-radius: 8px; overflow-y: auto; overflow-x: hidden;
+        }
+        .map-content { position: relative; width: 100%; height: 1200px; /* Alto para scrollear */ }
+        .map-node {
+            width: 45px; height: 45px; border-radius: 50%; background: var(--grafito);
+            border: 3px solid var(--marfil); position: absolute; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; color: var(--marfil);
+            font-family: 'Cinzel'; font-weight: bold; box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+            transition: all 0.3s; transform: translate(-50%, -50%); z-index: 2;
+        }
+        .map-node.unlocked { background: var(--arena); color: var(--cafe-oscuro); border-color: var(--cafe-oscuro); }
+        .map-node.completed { background: var(--ui-gold); color: white; border-color: var(--cafe-oscuro); }
+        .map-node.boss { width: 60px; height: 60px; border-radius: 10px; font-size: 1.5rem; background: var(--ui-red); border-color: gold;}
+        .map-node.boss.completed { background: #333; border-color: var(--ui-gold); }
+        .map-node:hover.unlocked { transform: translate(-50%, -50%) scale(1.15); box-shadow: 0 0 15px var(--arena); }
+        
+        .map-path { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;}
+
+        /* Encuentro RPG (Pantalla Principal de Gameplay) */
+        .encounter-bg {
+            position: absolute; top:0; left:0; width: 100%; height: 100%; z-index: -1;
+            background-size: cover; background-position: center; transition: background 1s; opacity: 0.3;
+        }
+        .entity-sprite {
+            font-size: 8rem; text-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            animation: float 4s ease-in-out infinite; color: var(--cafe-oscuro);
+        }
+        .hp-bar-container { width: 100%; background: #333; height: 15px; border-radius: 10px; border: 2px solid #111; overflow: hidden; margin-top: 10px; }
+        .hp-bar-fill { height: 100%; background: var(--ui-red); transition: width 0.3s ease-out; }
+
+        .dialog-box {
+            background: rgba(244, 228, 188, 0.95); border: 3px solid var(--cafe-madera);
+            border-radius: 8px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            position: relative;
+        }
+        
+        /* Modal genérico */
+        .dialog-overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center;
+            z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .dialog-overlay.active { opacity: 1; pointer-events: auto; }
+        
+    </style>
+</head>
+<body>
+
+    <div class="fixed inset-0 bg-wood -z-20"></div>
+    <canvas id="particle-canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="bg-parchment mx-4 mt-2 rounded-b-lg shadow-lg border-t-0">
+        <div class="hud-element" id="lives-display">
+            <!-- Vidas iniciales (5) -->
+            <i class="fa-solid fa-heart heart"></i>
+            <i class="fa-solid fa-heart heart"></i>
+            <i class="fa-solid fa-heart heart"></i>
+            <i class="fa-solid fa-heart heart"></i>
+            <i class="fa-solid fa-heart heart"></i>
+        </div>
+        <div class="flex gap-6">
+            <div class="hud-element" title="Fragmentos del Atlas">
+                <i class="fa-solid fa-scroll text-[#5c4033]"></i> <span id="atlas-count">0</span>/15
+            </div>
+        </div>
+        <div class="hud-element cursor-pointer hover:text-red-800" onclick="showMenu()" title="Menú">
+            <i class="fa-solid fa-gear text-[#5c4033]"></i>
+        </div>
+    </div>
+
+    <!-- PANTALLA 1: Inicio -->
+    <div id="screen-start" class="screen active bg-wood">
+        <div class="bg-parchment p-8 md:p-12 max-w-2xl w-11/12 text-center flex flex-col items-center shadow-2xl relative border-4 border-double border-[#a67c52]">
+            <i class="fa-solid fa-book-skull text-6xl mb-4 text-[#5c4033] drop-shadow-md"></i>
+            <h1 class="text-4xl md:text-5xl font-bold mb-2 text-[#3e2723] leading-tight">EL ÚLTIMO PINCEL</h1>
+            <h2 class="text-xl md:text-2xl text-[#a67c52] mb-8 font-bold">La Cruzada del Atlas Anatómico</h2>
+            
+            <div class="flex flex-col gap-4 w-64">
+                <button class="medieval-btn" onclick="app.changeState('CUSTOMIZE')">Nueva Cruzada</button>
+                <button class="medieval-btn" onclick="showDialog('Créditos', 'Aventura RPG Anatómica<br>Desarrollada para maestros del trazo.', 'Cerrar')">El Gremio</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA 2: Personalización -->
+    <div id="screen-customize" class="screen">
+        <div class="bg-parchment p-6 md:p-8 max-w-4xl w-11/12 text-center shadow-2xl flex flex-col h-5/6 rounded border-2 border-[#5c4033]">
+            <h2 class="title-font text-2xl md:text-3xl mb-2 border-b-2 border-[#a67c52] pb-2">Selecciona tu Disciplina</h2>
+            <p class="mb-4 text-[#5c4033] italic text-sm md:text-base">Tu clase define tu espíritu, pero el conocimiento será tu única arma.</p>
+            
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto p-2">
+                <div class="class-card border-2 border-[#a67c52] rounded p-4 flex flex-col items-center hover:bg-[#fffff0] cursor-pointer transition-colors" onclick="app.selectClass('Caballero Ilustrador', this)">
+                    <i class="fa-solid fa-shield-halved text-4xl mb-2 text-[#3e2723]"></i>
+                    <h3 class="font-bold text-lg title-font">Caballero Ilustrador</h3>
+                    <p class="text-xs mt-2 text-gray-700">Domina la estructura sólida. Armado con la Espada-Lápiz 2B.</p>
+                </div>
+                <div class="class-card border-2 border-[#a67c52] rounded p-4 flex flex-col items-center hover:bg-[#fffff0] cursor-pointer transition-colors" onclick="app.selectClass('Arquera del Boceto', this)">
+                    <i class="fa-solid fa-bullseye text-4xl mb-2 text-[#3e2723]"></i>
+                    <h3 class="font-bold text-lg title-font">Arquera del Boceto</h3>
+                    <p class="text-xs mt-2 text-gray-700">Captura líneas de acción precisas a gran velocidad.</p>
+                </div>
+                <div class="class-card border-2 border-[#a67c52] rounded p-4 flex flex-col items-center hover:bg-[#fffff0] cursor-pointer transition-colors" onclick="app.selectClass('Monje Copista', this)">
+                    <i class="fa-solid fa-book-journal-whills text-4xl mb-2 text-[#3e2723]"></i>
+                    <h3 class="font-bold text-lg title-font">Monje Copista</h3>
+                    <p class="text-xs mt-2 text-gray-700">Erudito de los antiguos tomos musculares y óseos.</p>
+                </div>
+                <div class="class-card border-2 border-[#a67c52] rounded p-4 flex flex-col items-center hover:bg-[#fffff0] cursor-pointer transition-colors" onclick="app.selectClass('Escultor del Reino', this)">
+                    <i class="fa-solid fa-hammer text-4xl mb-2 text-[#3e2723]"></i>
+                    <h3 class="font-bold text-lg title-font">Escultor del Reino</h3>
+                    <p class="text-xs mt-2 text-gray-700">Entiende el cuerpo humano en sus tres dimensiones.</p>
+                </div>
+            </div>
+            
+            <div class="mt-4 flex justify-center">
+                 <button class="medieval-btn" id="btn-confirm-class" disabled onclick="app.changeState('INTRO')">Comenzar Viaje</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA 3: Intro -->
+    <div id="screen-intro" class="screen">
+        <div class="bg-parchment p-8 max-w-3xl w-11/12 shadow-2xl text-center relative overflow-hidden rounded border-2 border-red-900">
+            <div class="absolute -top-10 -right-10 opacity-5 text-[150px] pointer-events-none"><i class="fa-solid fa-microchip"></i></div>
+            
+            <h2 class="title-font text-2xl md:text-3xl mb-4 text-red-900 border-b-2 border-red-900 pb-2">El Robo del Pincel Maestro</h2>
+            
+            <div id="intro-text-container" class="min-h-[150px] text-base md:text-lg text-left leading-relaxed text-[#3e2723] mb-6 font-semibold">
+                <!-- Text typed via JS -->
+            </div>
+            
+            <button class="medieval-btn hidden" id="btn-skip-intro" onclick="app.changeState('MAP')">Entrar al Reino</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA 4: Mapa (15 Niveles) -->
+    <div id="screen-map" class="screen">
+        <div class="bg-parchment w-11/12 h-[85vh] max-w-4xl shadow-2xl relative rounded-lg border-4 border-[#5c4033] p-4 flex flex-col">
+            <h2 class="title-font text-xl md:text-2xl text-center border-b-2 border-[#a67c52] pb-2 mb-2">El Reino del Trazo Perdido</h2>
+            <p class="text-center text-xs mb-2 text-[#5c4033]">Desplázate hacia abajo para ver tu camino.</p>
+            
+            <div class="map-container relative" id="map-scroller">
+                <div class="map-content" id="map-content">
+                    <svg class="map-path" id="map-svg-path"></svg>
+                    <!-- Nodos inyectados por JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA 5: Motor de Encuentros (Trivia/Combate RPG) -->
+    <div id="screen-encounter" class="screen">
+        <div class="encounter-bg" id="enc-bg"></div>
+        <div class="w-11/12 max-w-5xl h-[85vh] flex flex-col md:flex-row gap-4 relative z-10 mt-10">
+            
+            <!-- Zona de Entidad (Izquierda) -->
+            <div class="w-full md:w-1/3 flex flex-col items-center justify-center p-4">
+                <div class="text-center bg-black bg-opacity-40 p-4 rounded-xl backdrop-blur-sm border border-gray-600">
+                    <h3 class="title-font text-2xl text-white mb-4 drop-shadow-md" id="enc-entity-name">Guardián</h3>
+                    <i class="fa-solid fa-skull entity-sprite" id="enc-entity-icon"></i>
+                    
+                    <!-- Barra de HP del Enemigo (Oculta si es NPC/Cofre) -->
+                    <div id="enc-hp-container" class="w-full mt-8 hidden">
+                        <div class="text-white font-bold text-sm mb-1 flex justify-between">
+                            <span>Vitalidad Enemiga</span>
+                            <span id="enc-hp-text">3/3</span>
+                        </div>
+                        <div class="hp-bar-container"><div class="hp-bar-fill" id="enc-hp-bar"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Zona de Diálogo y Preguntas (Derecha) -->
+            <div class="w-full md:w-2/3 flex flex-col justify-end md:justify-center p-2">
+                <div class="dialog-box flex flex-col h-full max-h-[60vh] md:max-h-full">
+                    <div class="border-b-2 border-[#a67c52] pb-3 mb-4">
+                        <h2 class="title-font text-xl md:text-2xl text-[#8b0000]" id="enc-level-title">Nivel X</h2>
+                        <p class="text-[#3e2723] font-bold mt-2" id="enc-dialogue">"Detente ahí. Responde mi acertijo."</p>
+                    </div>
+                    
+                    <!-- Pregunta actual -->
+                    <div id="enc-question-container" class="flex-1 overflow-y-auto pr-2">
+                        <p class="text-lg font-bold text-[#3e2723] mb-4" id="enc-question-text">¿Pregunta?</p>
+                        <div class="flex flex-col gap-3" id="enc-options">
+                            <!-- Botones inyectados por JS -->
+                        </div>
+                    </div>
+
+                    <!-- Feedback de respuesta -->
+                    <div id="enc-feedback" class="mt-4 p-3 rounded hidden font-bold text-center border-2"></div>
+                    
+                    <div class="mt-4 flex justify-between items-center border-t-2 border-[#a67c52] pt-4">
+                        <span class="text-sm font-bold text-[#5c4033]" id="enc-progress">Desafío: 1/3</span>
+                        <button class="medieval-btn hidden" id="enc-btn-next" onclick="engine.nextAction()">Continuar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pantalla Final (Victoria) -->
+    <div id="screen-victory" class="screen">
+        <div class="bg-parchment p-10 max-w-3xl w-11/12 shadow-2xl text-center relative rounded border-4 border-[#c6a664]">
+            <i class="fa-solid fa-paintbrush text-6xl text-[#c6a664] mb-4 drop-shadow-lg"></i>
+            <h1 class="title-font text-4xl text-[#3e2723] mb-4">¡El Pincel Maestro Recuperado!</h1>
+            <p class="text-lg text-[#5c4033] mb-6">Has derrotado a A.I. Nexus y restaurado el Atlas Anatómico. Las proporciones y el conocimiento del cuerpo humano han regresado a los artistas del reino gracias a tu intelecto y precisión.</p>
+            <p class="font-bold text-xl text-[#8b0000] mb-8">¡Felicidades, Maestro Ilustrador!</p>
+            <button class="medieval-btn" onclick="location.reload()">Jugar de Nuevo</button>
+        </div>
+    </div>
+
+    <!-- Dialog Box Reutilizable -->
+    <div id="dialog-box" class="dialog-overlay">
+        <div class="bg-parchment p-8 rounded shadow-2xl max-w-md w-11/12 text-center transform scale-95 transition-transform border-2 border-[#5c4033]" id="dialog-content">
+            <h3 class="title-font text-2xl mb-4 text-[#3e2723]" id="dialog-title">Título</h3>
+            <p class="mb-6 text-[#5c4033]" id="dialog-text">Mensaje</p>
+            <div id="dialog-buttons" class="flex justify-center gap-4"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS DE 15 NIVELES (Aventura de Trivia) ---
+        const GAME_DATA = [
+            { id: 1, name: "El Taller del Maestro", x: 50, y: 5, icon: "fa-hammer", type: "npc", entityName: "Maestro del Gremio", bg: "linear-gradient(to bottom, #8b5a2b, #4a3018)",
+              dialog: "Bienvenido. Antes de enfrentar al Nexus, debemos repasar los cimientos del brazo.",
+              questions: [
+                  { q: "¿Cuál es el hueso más largo y fuerte de la extremidad superior?", options: ["Radio", "Húmero", "Cúbito", "Fémur"], correct: 1 }
+              ]
+            },
+            { id: 2, name: "Bosque del Húmero", x: 25, y: 12, icon: "fa-tree", type: "enemy", entityName: "Esqueleto Menor", bg: "linear-gradient(to bottom, #2e4c23, #152610)",
+              dialog: "¡CRACK! Un esqueleto reanimado por algoritmos te ataca. Encuentra su debilidad estructural.",
+              questions: [
+                  { q: "El húmero articula en su parte superior con la escápula. ¿Cómo se llama esta articulación?", options: ["Glenohumeral", "Humerocubital", "Radiocarpiana", "Acromioclavicular"], correct: 0 },
+                  { q: "¿En qué parte del húmero se inserta el músculo deltoides?", options: ["Epicóndilo medial", "Cabeza del húmero", "Tuberosidad deltoidea", "Fosa olecraneana"], correct: 2 }
+              ]
+            },
+            { id: 3, name: "Puente del Antebrazo", x: 70, y: 18, icon: "fa-bridge-water", type: "npc", entityName: "Guardián del Puente", bg: "linear-gradient(to bottom, #4b5d67, #1f282e)",
+              dialog: "Nadie cruza sin conocer la dualidad del antebrazo. Contesta con verdad.",
+              questions: [
+                  { q: "Verdadero o Falso: En posición anatómica, el radio se encuentra en el lado medial (cerca del cuerpo).", options: ["Verdadero", "Falso"], correct: 1 } // Falso, es lateral (lado del pulgar)
+              ]
+            },
+            { id: 4, name: "Cueva del Radio", x: 80, y: 25, icon: "fa-dungeon", type: "chest", entityName: "Cofre Ancestral", bg: "linear-gradient(to bottom, #3a3a3a, #111)",
+              dialog: "Encuentras un cofre sellado con un mecanismo rotatorio.",
+              questions: [
+                  { q: "El movimiento que permite girar la palma de la mano hacia abajo (como al teclear) se llama:", options: ["Supinación", "Flexión", "Pronación", "Abducción"], correct: 2 }
+              ]
+            },
+            { id: 5, name: "Fortaleza del Cúbito", x: 40, y: 32, icon: "fa-chess-rook", type: "enemy", entityName: "Caballero Óseo", bg: "linear-gradient(to bottom, #502222, #1f0b0b)",
+              dialog: "Un guardián acorazado bloquea la puerta. Su armadura protege sus codos.",
+              questions: [
+                  { q: "La prominencia ósea que sientes en la parte posterior del codo pertenece al:", options: ["Húmero", "Radio", "Cúbito (Olécranon)", "Escafoides"], correct: 2 },
+                  { q: "¿Cuál de estos músculos es el principal extensor del codo?", options: ["Bíceps braquial", "Tríceps braquial", "Braquiorradial", "Coracobraquial"], correct: 1 }
+              ]
+            },
+            { id: 6, name: "Jardines del Movimiento", x: 20, y: 40, icon: "fa-leaf", type: "npc", entityName: "Ninfa del Boceto", bg: "linear-gradient(to bottom, #3b7a57, #1a3c29)",
+              dialog: "Observa la fluidez del cuerpo. La rigidez es enemiga del arte.",
+              questions: [
+                  { q: "Para dibujar una figura dinámica, lo primero que debes trazar es:", options: ["Los detalles del rostro", "La línea de acción", "El contorno de los músculos", "Las sombras"], correct: 1 }
+              ]
+            },
+            { id: 7, name: "Monasterio de las Manos", x: 50, y: 48, icon: "fa-hands-praying", type: "enemy", entityName: "Monje Corrompido", bg: "linear-gradient(to bottom, #6b4c9a, #2a1b42)",
+              dialog: "¡Tus manos te traicionarán si no entiendes su estructura!",
+              questions: [
+                  { q: "¿Cuántos huesos componen el carpo (muñeca)?", options: ["5", "7", "8", "14"], correct: 2 },
+                  { q: "Verdadero o Falso: El pulgar tiene tres falanges al igual que los demás dedos.", options: ["Verdadero", "Falso"], correct: 1 } // Falso, tiene 2
+              ]
+            },
+            { id: 8, name: "Biblioteca del Carpo", x: 75, y: 55, icon: "fa-book", type: "chest", entityName: "Grimorio Sellado", bg: "linear-gradient(to bottom, #8b7355, #3e3224)",
+              dialog: "Un libro antiguo requiere una contraseña anatómica para abrirse.",
+              questions: [
+                  { q: "Selecciona el hueso que NO pertenece al carpo:", options: ["Escafoides", "Semilunar", "Pisiforme", "Astrágalo"], correct: 3 } // Astrágalo es del pie
+              ]
+            },
+            { id: 9, name: "Laberinto del Metacarpo", x: 60, y: 65, icon: "fa-map", type: "enemy", entityName: "Bestia Geométrica", bg: "linear-gradient(to bottom, #708090, #2f4f4f)",
+              dialog: "La bestia distorsiona las proporciones del espacio. ¡Corrígelas!",
+              questions: [
+                  { q: "Al dibujar una mano canónica, la longitud de la palma suele ser similar a la longitud de:", options: ["El dedo medio", "El antebrazo", "El dedo meñique", "El ancho de la muñeca"], correct: 0 },
+                  { q: "Los nudillos que vemos al cerrar el puño son las cabezas de los:", options: ["Huesos del carpo", "Metacarpianos", "Falanges distales", "Huesos sesamoideos"], correct: 1 }
+              ]
+            },
+            { id: 10, name: "Torre de las Falanges", x: 25, y: 72, icon: "fa-chess-queen", type: "boss", entityName: "Gólem Articulado", bg: "linear-gradient(to bottom, #800000, #330000)",
+              dialog: "Soy la suma de las partes. ¡No podrás desarmarme!",
+              questions: [
+                  { q: "¿Cómo se llama la articulación entre los metacarpianos y las primeras falanges?", options: ["Interfalángica distal", "Metacarpofalángica", "Carpometacarpiana", "Radiocubital"], correct: 1 },
+                  { q: "La suma total de falanges en una mano humana normal es:", options: ["12", "14", "15", "20"], correct: 1 },
+                  { q: "El músculo que permite oponer el pulgar a los demás dedos se encuentra en la eminencia:", options: ["Hipoténar", "Tenar", "Estiloidea", "Coronoidea"], correct: 1 }
+              ]
+            },
+            { id: 11, name: "Puente del Escorzo", x: 50, y: 78, icon: "fa-eye", type: "npc", entityName: "Maestro de la Perspectiva", bg: "linear-gradient(to bottom, #4682b4, #102a43)",
+              dialog: "El mayor reto del artista es dibujar lo que avanza hacia el ojo.",
+              questions: [
+                  { q: "El 'escorzo' en el dibujo anatómico se refiere a:", options: ["Dibujar sin levantar el lápiz", "La representación de un cuerpo en profundidad/perspectiva", "Sombrear con tramas cruzadas", "Dibujar solo el esqueleto"], correct: 1 }
+              ]
+            },
+            { id: 12, name: "Castillo de Algoritmos", x: 75, y: 85, icon: "fa-brands fa-fort-awesome", type: "enemy", entityName: "Centinela Glitch", bg: "linear-gradient(to bottom, #4b0082, #1a0033)",
+              dialog: "DATOS CORRUPTOS. DESTRUIR FORMA ORGÁNICA.",
+              questions: [
+                  { q: "En la proporción ideal clásica (ej. Vitruvio/Loomis), la altura total del cuerpo humano adulto se divide en:", options: ["6 cabezas", "7.5 a 8 cabezas", "9 a 10 cabezas", "5 cabezas"], correct: 1 },
+                  { q: "El centro exacto de la figura humana (de 8 cabezas de altura) se ubica generalmente en:", options: ["El ombligo", "La sínfisis del pubis (entrepierna)", "El pecho", "Las rodillas"], correct: 1 }
+              ]
+            },
+            { id: 13, name: "Sala del Atlas Perdido", x: 40, y: 92, icon: "fa-book-open-reader", type: "chest", entityName: "El Último Tomo", bg: "linear-gradient(to bottom, #d4af37, #665000)",
+              dialog: "Contiene las proporciones del rostro humano.",
+              questions: [
+                  { q: "Generalmente, la distancia entre los dos ojos equivale a:", options: ["El ancho de la boca", "El ancho de un ojo", "La mitad de la nariz", "La distancia a la barbilla"], correct: 1 }
+              ]
+            },
+            { id: 14, name: "Trono de A.I. Nexus", x: 80, y: 96, icon: "fa-stairs", type: "npc", entityName: "Proyección Holográfica", bg: "linear-gradient(to bottom, #000000, #222222)",
+              dialog: "Has llegado lejos, humano. Pero tu memoria es imperfecta. El pincel será mío.",
+              questions: [
+                  { q: "¿Qué músculo NO se encuentra en la extremidad superior?", options: ["Braquial", "Sartorio", "Supinador", "Pronador redondo"], correct: 1 } // Sartorio es de la pierna
+              ]
+            },
+            { id: 15, name: "Batalla Final", x: 50, y: 100, icon: "fa-robot", type: "boss", entityName: "A.I. NEXUS", bg: "linear-gradient(to bottom, #ff0000, #330000)",
+              dialog: "¡SOY LA PERFECCIÓN DIGITAL! ¡TU ARTE ES OBSOLETO!",
+              questions: [
+                  { q: "Para flexionar el codo y supinar el antebrazo simultáneamente, el músculo más potente es:", options: ["Tríceps", "Braquiorradial", "Bíceps braquial", "Coracobraquial"], correct: 2 },
+                  { q: "La apófisis coracoides, punto de anclaje de músculos del brazo, pertenece a:", options: ["El húmero", "La clavícula", "La escápula", "El esternón"], correct: 2 },
+                  { q: "El nervio cubital pasa por detrás del codo. Cuando te golpeas y sientes 'electricidad', golpeaste la zona del:", options: ["Epicóndilo medial", "Epicóndilo lateral", "Olécranon", "Tuberosidad radial"], correct: 0 },
+                  { q: "El arte verdadero requiere entender que debajo de la piel hay:", options: ["Solo formas geométricas vacías", "Una estructura viva de tensión y compresión", "Una malla 3D perfecta e invariable", "Píxeles y códigos"], correct: 1 }
+              ]
+            }
+        ];
+
+        // --- SISTEMA DE AUDIO ---
+        const audio = {
+            initialized: false, bgm: null, synthWin: null, synthLose: null, synthClick: null, synthHit: null,
+            async init() {
+                if (this.initialized) return;
+                await Tone.start();
+                this.bgm = new Tone.PolySynth(Tone.Synth, { oscillator: { type: "sine" }, envelope: { attack: 2, decay: 1, sustain: 0.5, release: 3 } }).toDestination();
+                this.bgm.volume.value = -25;
+                this.synthWin = new Tone.PolySynth(Tone.AMSynth).toDestination(); this.synthWin.volume.value = -10;
+                this.synthLose = new Tone.MembraneSynth({ pitchDecay: 0.1, octaves: 1, oscillator: { type: "square" } }).toDestination(); this.synthLose.volume.value = -5;
+                this.synthClick = new Tone.NoiseSynth({ noise: { type: "brown" }, envelope: { attack: 0.005, decay: 0.1, sustain: 0 } }).toDestination(); this.synthClick.volume.value = -15;
+                this.synthHit = new Tone.MetalSynth({ frequency: 200, envelope: { attack: 0.001, decay: 0.1, release: 0.01 }, harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5 }).toDestination(); this.synthHit.volume.value = -10;
+                this.initialized = true;
+            },
+            playBGM() { if(!this.initialized) return; Tone.Transport.scheduleRepeat(time => { this.bgm.triggerAttackRelease(["D3", "A3", "C4"], "4m", time); }, "4m"); Tone.Transport.start(); },
+            playWin() { if(this.initialized) this.synthWin.triggerAttackRelease(["C5", "E5", "G5"], "8n"); },
+            playLose() { if(this.initialized) this.synthLose.triggerAttackRelease("C2", "2n"); },
+            playClick() { if(this.initialized) this.synthClick.triggerAttackRelease("16n"); },
+            playHit() { if(this.initialized) this.synthHit.triggerAttackRelease("32n"); }
+        };
+
+        document.body.addEventListener('click', () => { if (!audio.initialized) { audio.init().then(() => audio.playBGM()); } });
+
+        // --- PARTÍCULAS ---
+        const pCanvas = document.getElementById('particle-canvas');
+        const ctx = pCanvas.getContext('2d');
+        let particles = [];
+        window.addEventListener('resize', () => { pCanvas.width = window.innerWidth; pCanvas.height = window.innerHeight; });
+        pCanvas.width = window.innerWidth; pCanvas.height = window.innerHeight;
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y; this.color = color;
+                this.size = Math.random() * 5 + 2; this.speedX = Math.random() * 8 - 4; this.speedY = Math.random() * -8 - 2;
+                this.life = 1.0; this.decay = Math.random() * 0.02 + 0.02;
+            }
+            update() { this.x += this.speedX; this.y += this.speedY; this.speedY += 0.2; this.life -= this.decay; }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.life); ctx.fillStyle = this.color;
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+        function animateParticles() {
+            ctx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update(); particles[i].draw();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+            requestAnimationFrame(animateParticles);
+        }
+        animateParticles();
+        function spawnParticles(x, y, color, count=30) { for(let i=0; i<count; i++) particles.push(new Particle(x, y, color)); }
+
+        // --- ESTADO GLOBAL ---
+        const app = {
+            state: 'START', playerClass: null, lives: 5, atlasPages: 0, unlockedLevels: [1], currentLevel: null,
+            
+            changeState(newState) {
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById(`screen-${newState.toLowerCase()}`).classList.add('active');
+                
+                const hud = document.getElementById('hud');
+                ['MAP', 'ENCOUNTER'].includes(newState) ? hud.classList.add('visible') : hud.classList.remove('visible');
+                
+                this.state = newState;
+                if(newState === 'INTRO') this.playIntro();
+                if(newState === 'MAP') this.buildMap();
+                audio.playClick();
+            },
+            selectClass(className, el) {
+                this.playerClass = className;
+                document.querySelectorAll('.class-card').forEach(c => c.classList.remove('bg-[#e8d5b5]', 'border-black'));
+                el.classList.add('bg-[#e8d5b5]', 'border-black');
+                document.getElementById('btn-confirm-class').disabled = false;
+                audio.playClick();
+            },
+            playIntro() {
+                const tc = document.getElementById('intro-text-container');
+                const btn = document.getElementById('btn-skip-intro');
+                tc.innerHTML = ''; btn.classList.add('hidden');
+                const texts = [
+                    "A.I. Nexus ha invadido las grandes bibliotecas del reino.",
+                    "Ha robado el legendario Pincel Maestro. Sin él, los artistas han comenzado a olvidar.",
+                    `Como ${this.playerClass}, debes recorrer el reino reconstruyendo el conocimiento anatómico para recuperar el Pincel.`
+                ];
+                let lIdx = 0, cIdx = 0;
+                const typeWriter = () => {
+                    if (this.state !== 'INTRO') return;
+                    if (lIdx < texts.length) {
+                        if (cIdx < texts[lIdx].length) {
+                            tc.innerHTML += texts[lIdx].charAt(cIdx); cIdx++; setTimeout(typeWriter, 20);
+                        } else { tc.innerHTML += '<br><br>'; lIdx++; cIdx = 0; setTimeout(typeWriter, 600); }
+                    } else { btn.classList.remove('hidden'); }
+                };
+                setTimeout(typeWriter, 500);
+            },
+            buildMap() {
+                const content = document.getElementById('map-content');
+                const path = document.getElementById('map-svg-path');
+                
+                // Limpiar previos
+                content.querySelectorAll('.map-node').forEach(n => n.remove());
+                
+                // Dibujar línea conectora SVG
+                let d = "";
+                GAME_DATA.forEach((lvl, i) => {
+                    // Convertir % a px estimado para el SVG (ancho 100%, alto 1200px)
+                    const yPx = (lvl.y / 100) * 1200;
+                    if(i === 0) d += `M ${lvl.x}% ${yPx} `;
+                    else d += `L ${lvl.x}% ${yPx} `;
+                });
+                path.innerHTML = `<path d="${d}" fill="none" stroke="#8b4513" stroke-width="4" stroke-dasharray="10 5" vector-effect="non-scaling-stroke"/>`;
+
+                // Crear Nodos
+                GAME_DATA.forEach((lvl) => {
+                    const node = document.createElement('div');
+                    const isUnlocked = this.unlockedLevels.includes(lvl.id);
+                    const isCompleted = this.unlockedLevels.includes(lvl.id + 1) || (lvl.id === 15 && this.atlasPages === 15); // Simplificación
+                    
+                    let classes = 'map-node shadow-lg ';
+                    if (lvl.type === 'boss') classes += 'boss ';
+                    if (isCompleted) classes += 'completed ';
+                    else if (isUnlocked) classes += 'unlocked animate-pulse ';
+                    
+                    node.className = classes;
+                    node.style.left = `${lvl.x}%`;
+                    node.style.top = `${lvl.y}%`;
+                    node.title = lvl.name;
+                    
+                    if(isUnlocked) {
+                        node.onclick = () => engine.startEncounter(lvl.id);
+                        if(lvl.type === 'boss') node.innerHTML = `<i class="fa-solid fa-skull"></i>`;
+                        else node.innerHTML = lvl.id;
+                    } else {
+                        node.innerHTML = `<i class="fa-solid fa-lock text-xs"></i>`;
+                    }
+                    content.appendChild(node);
+                });
+
+                // Auto-scroll al nivel actual
+                const highestLevel = Math.max(...this.unlockedLevels);
+                const currentY = (GAME_DATA[highestLevel-1].y / 100) * 1200;
+                document.getElementById('map-scroller').scrollTop = currentY - 200;
+            },
+            takeDamage() {
+                if(this.lives <= 0) return;
+                this.lives--;
+                const hearts = document.querySelectorAll('.heart');
+                hearts[this.lives].classList.add('lost');
+                document.body.classList.add('screen-shake');
+                setTimeout(() => document.body.classList.remove('screen-shake'), 400);
+                audio.playLose();
+                spawnParticles(window.innerWidth/2, window.innerHeight/2, '#8b0000', 40);
+
+                if (this.lives === 0) {
+                    setTimeout(() => {
+                        showDialog("Conocimiento Perdido", "Tu mente se ha nublado. Debes descansar y volver a intentarlo.", "Reiniciar Cruzada", () => location.reload());
+                    }, 1000);
+                }
+            }
+        };
+
+        // --- MOTOR DE ENCUENTROS (TRIVIA/RPG) ---
+        const engine = {
+            levelData: null, qIndex: 0, enemyHp: 0, maxEnemyHp: 0, state: 'dialog', // 'dialog', 'question', 'feedback'
+
+            startEncounter(id) {
+                this.levelData = GAME_DATA.find(l => l.id === id);
+                app.currentLevel = id;
+                this.qIndex = 0;
+                this.state = 'dialog';
+                
+                // Configurar UI Visual
+                document.getElementById('enc-bg').style.background = this.levelData.bg;
+                document.getElementById('enc-level-title').innerText = `Nivel ${id}: ${this.levelData.name}`;
+                document.getElementById('enc-entity-name').innerText = this.levelData.entityName;
+                
+                const iconEl = document.getElementById('enc-entity-icon');
+                iconEl.className = `fa-solid ${this.levelData.icon} entity-sprite`;
+                
+                // Configurar HP si es enemigo/jefe
+                const hpCont = document.getElementById('enc-hp-container');
+                if(this.levelData.type === 'enemy' || this.levelData.type === 'boss') {
+                    hpCont.classList.remove('hidden');
+                    this.maxEnemyHp = this.levelData.questions.length;
+                    this.enemyHp = this.maxEnemyHp;
+                    this.updateEnemyHpUI();
+                    iconEl.style.color = this.levelData.type === 'boss' ? 'var(--ui-red)' : '#8b4513';
+                } else {
+                    hpCont.classList.add('hidden');
+                    iconEl.style.color = '#c6a664'; // Dorado para NPC/Cofre
+                }
+
+                app.changeState('ENCOUNTER');
+                this.renderDialog();
+            },
+
+            updateEnemyHpUI() {
+                const bar = document.getElementById('enc-hp-bar');
+                const text = document.getElementById('enc-hp-text');
+                const pct = (this.enemyHp / this.maxEnemyHp) * 100;
+                bar.style.width = `${pct}%`;
+                text.innerText = `${this.enemyHp}/${this.maxEnemyHp}`;
+            },
+
+            renderDialog() {
+                document.getElementById('enc-question-container').classList.add('hidden');
+                document.getElementById('enc-feedback').classList.add('hidden');
+                document.getElementById('enc-dialogue').innerText = `"${this.levelData.dialog}"`;
+                document.getElementById('enc-progress').innerText = "";
+                
+                const btn = document.getElementById('enc-btn-next');
+                btn.classList.remove('hidden');
+                btn.innerText = "Continuar";
+                btn.onclick = () => this.renderQuestion();
+            },
+
+            renderQuestion() {
+                this.state = 'question';
+                const qData = this.levelData.questions[this.qIndex];
+                
+                document.getElementById('enc-dialogue').innerText = "";
+                document.getElementById('enc-feedback').classList.add('hidden');
+                document.getElementById('enc-btn-next').classList.add('hidden');
+                
+                const qCont = document.getElementById('enc-question-container');
+                qCont.classList.remove('hidden');
+                document.getElementById('enc-question-text').innerText = qData.q;
+                document.getElementById('enc-progress').innerText = `Desafío: ${this.qIndex + 1}/${this.levelData.questions.length}`;
+
+                const optionsCont = document.getElementById('enc-options');
+                optionsCont.innerHTML = '';
+                
+                qData.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'trivia-option';
+                    btn.innerHTML = `<i class="fa-solid fa-feather-pointed text-sm text-[#a67c52]"></i> <span>${opt}</span>`;
+                    btn.onclick = () => this.handleAnswer(idx, btn);
+                    optionsCont.appendChild(btn);
+                });
+            },
+
+            handleAnswer(selectedIndex, btnElement) {
+                if(this.state !== 'question') return;
+                this.state = 'feedback';
+                audio.playClick();
+                
+                const qData = this.levelData.questions[this.qIndex];
+                const isCorrect = selectedIndex === qData.correct;
+                
+                // Deshabilitar botones
+                const buttons = document.getElementById('enc-options').querySelectorAll('.trivia-option');
+                buttons.forEach((b, i) => {
+                    b.disabled = true;
+                    if(i === qData.correct) b.classList.add('correct');
+                    else if(i === selectedIndex && !isCorrect) b.classList.add('incorrect');
+                });
+
+                const fb = document.getElementById('enc-feedback');
+                fb.classList.remove('hidden');
+                
+                if (isCorrect) {
+                    fb.className = "mt-4 p-3 rounded font-bold text-center border-2 bg-[#d4edda] text-[#155724] border-[#28a745]";
+                    fb.innerHTML = "<i class='fa-solid fa-check-circle'></i> ¡Respuesta Correcta!";
+                    audio.playWin();
+                    
+                    // Daño a enemigo
+                    if(this.levelData.type === 'enemy' || this.levelData.type === 'boss') {
+                        this.enemyHp--;
+                        this.updateEnemyHpUI();
+                        const icon = document.getElementById('enc-entity-icon');
+                        icon.classList.add('enemy-hit');
+                        setTimeout(() => icon.classList.remove('enemy-hit'), 300);
+                        audio.playHit();
+                        spawnParticles(window.innerWidth/4, window.innerHeight/2, '#FFD700', 20); // Partículas en el enemigo
+                    }
+
+                } else {
+                    fb.className = "mt-4 p-3 rounded font-bold text-center border-2 bg-[#f8d7da] text-[#721c24] border-[#dc3545]";
+                    fb.innerHTML = "<i class='fa-solid fa-times-circle'></i> Respuesta Incorrecta. ¡Recibes Daño!";
+                    app.takeDamage();
+                }
+
+                const nextBtn = document.getElementById('enc-btn-next');
+                nextBtn.classList.remove('hidden');
+                nextBtn.innerText = "Siguiente";
+                nextBtn.onclick = () => this.nextAction(isCorrect);
+            },
+
+            nextAction(wasCorrect) {
+                if (!wasCorrect && app.lives > 0) {
+                    // Si falló pero sigue vivo, repite la misma pregunta
+                    this.renderQuestion();
+                    return;
+                }
+
+                this.qIndex++;
+                if (this.qIndex < this.levelData.questions.length) {
+                    this.renderQuestion();
+                } else {
+                    this.winEncounter();
+                }
+            },
+
+            winEncounter() {
+                audio.playWin();
+                spawnParticles(window.innerWidth/2, window.innerHeight/2, '#FFD700', 100);
+                
+                // Actualizar progreso
+                if(!app.unlockedLevels.includes(app.currentLevel + 1) && app.currentLevel < 15) {
+                    app.unlockedLevels.push(app.currentLevel + 1);
+                    app.atlasPages++;
+                    document.getElementById('atlas-count').innerText = app.atlasPages;
+                }
+
+                let endMsg = "";
+                if(this.levelData.type === 'chest') endMsg = "Has abierto el cofre y recuperado un fragmento del Atlas.";
+                else if(this.levelData.type === 'enemy' || this.levelData.type === 'boss') endMsg = "El enemigo se desvanece ante tu conocimiento.";
+                else endMsg = "El guardián asiente y te permite continuar.";
+
+                if (app.currentLevel === 15) {
+                    // Fin del juego
+                    setTimeout(() => app.changeState('VICTORY'), 1500);
+                } else {
+                    showDialog("¡Encuentro Superado!", endMsg, "Volver al Mapa", () => {
+                        app.changeState('MAP');
+                    });
+                }
+            }
+        };
+
+        function showDialog(title, htmlText, btnText, callback = null) {
+            const overlay = document.getElementById('dialog-box');
+            document.getElementById('dialog-title').innerHTML = title;
+            document.getElementById('dialog-text').innerHTML = htmlText;
+            
+            const btnContainer = document.getElementById('dialog-buttons');
+            btnContainer.innerHTML = '';
+            
+            const btn = document.createElement('button');
+            btn.className = 'medieval-btn';
+            btn.innerText = btnText;
+            btn.onclick = () => {
+                overlay.classList.remove('active');
+                audio.playClick();
+                if(callback) callback();
+            };
+            btnContainer.appendChild(btn);
+            
+            overlay.classList.add('active');
+            document.getElementById('dialog-content').style.transform = 'scale(1)';
+        }
+
+        function showMenu() { showDialog("Menú del Gremio", "El tiempo se ha detenido.<br>Clase: " + (app.playerClass || "Desconocida"), "Volver a la Aventura"); }
+
+        // Iniciar app
+        app.changeState('START');
+    </script>
+</body>
+</html>
